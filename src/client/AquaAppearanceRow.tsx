@@ -10,7 +10,7 @@
  * section is off.
  */
 import { useRef } from 'react'
-import { IconCheckOutline16 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCheckOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 // Type-only: pulls the `settings.general.item` SlotMap merge.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
@@ -46,8 +46,7 @@ export interface AquaAppearanceRowInjected {
   /** Set the cursor-spotlight flag. */
   setSpotlight: (value: boolean) => void
   /** Set the hover-press flag. */
-  setPress: (value: boolean) => void
-  /** Set the wallpaper blur radius, px. */
+  setPress: (value: boolean) => void  /** Set the wallpaper blur radius, px. */
   setWallpaperBlur: (value: number) => void
   /** Set the wallpaper frost veil, 0-100. */
   setWallpaperFrost: (value: number) => void
@@ -72,7 +71,7 @@ export type AquaAppearanceRowComponentProps =
 export function AquaAppearanceRow(props: AquaAppearanceRowComponentProps) {
   const {
     t, setMode, setBlur, setFrost, setFluidHue, setFluidDepth, setBgBrightness,
-    setBackground, setWallpaper, setWhale, setCritters, setMesh, setSpotlight, setPress,
+    setBackground, setWallpaper, setWhale, setCritters, setMesh,
     setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness, authorizeVideo, useStore,
   } = props
   const enabled = useStore(s => s.enabled)
@@ -87,8 +86,6 @@ export function AquaAppearanceRow(props: AquaAppearanceRowComponentProps) {
   const whale = useStore(s => s.whale)
   const critters = useStore(s => s.critters)
   const mesh = useStore(s => s.mesh)
-  const spotlight = useStore(s => s.spotlight)
-  const press = useStore(s => s.press)
   const wallpaper = useStore(s => s.wallpaper)
   const wallpaperBlur = useStore(s => s.wallpaperBlur)
   const wallpaperFrost = useStore(s => s.wallpaperFrost)
@@ -329,7 +326,7 @@ export function AquaAppearanceRow(props: AquaAppearanceRowComponentProps) {
               onClick={() => { setWhale(!whale) }}
             >
               <span className={css.check}>
-                {whale && <IconCheckOutline16 />}
+                {whale && <IconCheckOutlineRegular />}
               </span>
               {whale ? t('aqua.enable') : t('aqua.disable')}
             </button>
@@ -343,7 +340,7 @@ export function AquaAppearanceRow(props: AquaAppearanceRowComponentProps) {
               onClick={() => { setCritters(!critters) }}
             >
               <span className={css.check}>
-                {critters && <IconCheckOutline16 />}
+                {critters && <IconCheckOutlineRegular />}
               </span>
               {critters ? t('aqua.enable') : t('aqua.disable')}
             </button>
@@ -357,50 +354,13 @@ export function AquaAppearanceRow(props: AquaAppearanceRowComponentProps) {
               onClick={() => { setMesh(!mesh) }}
             >
               <span className={css.check}>
-                {mesh && <IconCheckOutline16 />}
+                {mesh && <IconCheckOutlineRegular />}
               </span>
               {mesh ? t('aqua.enable') : t('aqua.disable')}
             </button>
           </div>
         </div>
       </div>
-
-      {/* 装饰：悬停效果（仅云母模式的漂浮玻璃） */}
-      {mode === 'mica' && (
-        <div className={css.subGroup}>
-          <div className={css.subTitle}>{t('aqua.decorHover')}</div>
-          <div className={css.controls}>
-            <div className={css.row}>
-              <span className={css.rowLabel}>{t('aqua.spotlight')}</span>
-              <button
-                type="button"
-                className={spotlight ? css.toggleOn : css.toggle}
-                aria-pressed={spotlight}
-                onClick={() => { setSpotlight(!spotlight) }}
-              >
-                <span className={css.check}>
-                  {spotlight && <IconCheckOutline16 />}
-                </span>
-                {spotlight ? t('aqua.enable') : t('aqua.disable')}
-              </button>
-            </div>
-            <div className={css.row}>
-              <span className={css.rowLabel}>{t('aqua.press')}</span>
-              <button
-                type="button"
-                className={press ? css.toggleOn : css.toggle}
-                aria-pressed={press}
-                onClick={() => { setPress(!press) }}
-              >
-                <span className={css.check}>
-                  {press && <IconCheckOutline16 />}
-                </span>
-                {press ? t('aqua.enable') : t('aqua.disable')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

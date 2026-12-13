@@ -21,7 +21,6 @@ import { attachFluidInteractions } from './fluid-interactions.ts'
 import { startSeamStamper } from './seam-stamper.ts'
 import { mountWhale, type WhaleHandle } from './whale.ts'
 import { mountMesh, type MeshHandle } from './mesh.ts'
-import { startSpotlight, SPOTLIGHT_ATTRIBUTE, PRESS_ATTRIBUTE } from './spotlight.ts'
 
 /** html attribute selecting the Aqua layer: CSS hooks and ambient effects. */
 export const AQUA_ATTRIBUTE = 'data-dsh-aqua'
@@ -35,161 +34,152 @@ export const DEFAULT_ENABLED = true
 /** The layer's identity in the theme override stack (inspection-visible). */
 const OVERRIDE_SOURCE = '@deepseek-ai/dsh-client-ui-aqua'
 
-const FONT_STACK = "'Space Grotesk Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', "
-  + "'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+/**
+ * Interface typeface: a per-glyph fallback chain, so Latin/CJK mixed text picks
+ * each script's own face without any script detection.
+ *
+ * `font-family` fallback resolves glyph by glyph: a character is taken from
+ * the first listed family that HAS that glyph, then the next, and so on. That
+ * is what produces the mixed look — Space Grotesk has no CJK glyphs, so Latin
+ * letters and digits stay in it while every CJK character falls through to the
+ * first family below that covers it.
+ *
+ * Order matters, and the CJK block must stay AFTER the Latin faces:
+ * 1. Space Grotesk (shipped with this plugin) — Latin, digits.
+ * 2. Platform UI faces — Latin fallback, punctuation, emoji-adjacent glyphs.
+ * 3. 荆南俊俊体 Bold — the user's own interface font, chosen in the bundled
+ *    font plugin. It covers the CJK range, so Chinese text renders in it while
+ *    English keeps Space Grotesk.
+ * 4. Stock CJK system faces — only reached when a glyph is missing upstream,
+ *    so the UI never falls back to a bare system default.
+ */
+const FONT_STACK = "'Space Grotesk Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', "
+  + "'荆南俊俊体 Bold', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', "
+  + "'Helvetica Neue', Helvetica, Arial, sans-serif"
 
 /** Scheme-invariant override value (applied to both palettes). */
 const both = (value: string): { light: string; dark: string } => ({ light: value, dark: value })
 
+
 /**
- * Alias-token override layer: the deep-sea palette. Every value is a
- * `{ light, dark }` pair so the layer stays legible when the user switches
- * the Appearance preference — dark is deep-sea navy, light is cool white-blue.
+ * Alias-token override layer.
+ *
+ * Two different token universes matter here and an earlier revision only
+ * handled the first, which is why code blocks, tool output and skill cards
+ * kept their stock opaque slabs on a see-through canvas:
+ *
+ * 1. `Theme.listTokens` publishes 14 names. Those are the ones the theme
+ *    service accepts structurally, and the ones a *plugin-authoring* surface
+ *    is expected to touch.
+ * 2. The shell's own stylesheets consume ~60 names. They are NOT in the
+ *    published set, but they are what actually paints the UI — the code block
+ *    surface alone is `--dsw-alias-markdown-code-block`, read by chat, tool,
+ *    skill, cordis and shortcuts.
+ *
+ * Any name here that the service does not know is dropped with a warning and
+ * simply has no effect; unknown names therefore cost nothing. Values are
+ * `{ light, dark }` pairs — the service rejects a bare string at runtime — so
+ * the palette stays legible in both schemes.
  */
 export const AQUA_TOKEN_OVERRIDES: ThemeTokenOverrides = {
   // Typography: Space Grotesk for Latin/digits, CJK keeps the system stack.
   '--dsw-font-family': both(FONT_STACK),
 
-  // Backgrounds.
-  '--dsw-alias-bg-base': { light: '#F4F8FD', dark: '#0C121B' },
-  '--dsw-alias-bg-layer-1': { light: '#FFFFFF', dark: '#111A27' },
-  '--dsw-alias-bg-layer-2': { light: '#ECF2FA', dark: '#162130' },
-  '--dsw-alias-bg-layer-3': { light: '#E2EBF7', dark: '#1C2A3D' },
-  '--dsw-alias-bg-overlay': { light: '#DCE7F4', dark: '#22334A' },
-  '--dsw-alias-bg-module-platform': { light: '#FFFFFF', dark: '#111A27' },
-  '--dsw-alias-bg-multi-select': { light: '#FFFFFF', dark: '#162130' },
-  '--dsw-alias-bg-skeleton': { light: 'rgba(19, 45, 83, 0.08)', dark: 'rgba(148, 180, 220, 0.12)' },
-  '--dsw-alias-bg-mask-1': { light: 'rgba(19, 37, 62, 0.3)', dark: 'rgba(4, 8, 14, 0.55)' },
-  '--dsw-alias-bg-mask-2': { light: 'rgba(19, 37, 62, 0.12)', dark: 'rgba(4, 8, 14, 0.25)' },
-  '--dsw-alias-bg-mask-3': { light: 'rgba(19, 37, 62, 0.3)', dark: 'rgba(4, 8, 14, 0.5)' },
-  '--dsw-alias-bg-mask-drop': { light: 'rgba(244, 248, 253, 0.72)', dark: 'rgba(12, 18, 27, 0.7)' },
+  // Base canvas the whole app paints on. TRANSPARENT on purpose: the fluid
+  // board / wallpaper is injected at z-index -1, behind every element
+  // background, so any opaque value here covers the ambient scene entirely
+  // and leaves the glass panes with nothing to blur. The themed tint lives in
+  // the body veil instead (see the canvas block in aqua.module.css).
+  '--dsw-alias-bg-base': both('transparent'),
+  // Raised surfaces: cards, panels, tool/file cards, message rows.
+  //
+  // TRANSLUCENT, not opaque. These are the surfaces stacked all over the
+  // transcript (the "edited <file>" cards, tool cards, deliverable rows,
+  // settings panels), so an opaque value made each one a white block punched
+  // into the glass scene while the surrounding panes stayed clear. The alpha
+  // matches the floating card recipe so a card and the pane it sits on read as
+  // the same material.
+  '--dsw-alias-bg-layer-1': {
+    light: 'rgba(255, 255, 255, 0.52)',
+    dark: 'rgba(20, 26, 36, 0.56)',
+  },
+  '--dsw-alias-bg-layer-2': {
+    light: 'rgba(236, 242, 250, 0.46)',
+    dark: 'rgba(30, 38, 52, 0.52)',
+  },
+  // Something between layer-1 and the platform module surface: the file/tool
+  // card family reads `--dsw-alias-bg-module-platform` directly.
+  '--dsw-alias-bg-module-platform': {
+    light: 'rgba(255, 255, 255, 0.58)',
+    dark: 'rgba(24, 31, 42, 0.6)',
+  },
+  // Menus, popovers, dialogs: these float ABOVE content rather than sitting in
+  // it, so they keep more body than the in-flow cards while still reading as
+  // glass.
+  '--dsw-alias-bg-overlay': {
+    light: 'rgba(234, 241, 249, 0.82)',
+    dark: 'rgba(38, 51, 70, 0.86)',
+  },
 
-  // Hairlines and strokes.
+  // Code surfaces: glass, not the stock opaque slabs.
+  //
+  // Three separate tokens paint the code family, and the sheet lives inside
+  // the glass theme's clear canvas, so leaving them opaque made code the only
+  // flat slabs on the page:
+  //   - `inline-code`      the `backticks` pill inside prose
+  //   - `code-block`       the fenced block body, and (through the theme) tool
+  //                        output, skill cards and the cordis console
+  //   - `code-block-banner` the fenced block's title strip
+  // Each keeps a slight tint so syntax colors still sit on a readable panel;
+  // only the alpha changes, so the light/dark hue balance stays intact.
+  '--dsw-alias-markdown-inline-code': {
+    light: 'rgba(255, 255, 255, 0.42)',
+    dark: 'rgba(60, 68, 84, 0.42)',
+  },
+  '--dsw-alias-markdown-code-block': {
+    light: 'rgba(255, 255, 255, 0.50)',
+    dark: 'rgba(16, 22, 32, 0.56)',
+  },
+  '--dsw-alias-markdown-code-block-banner': {
+    light: 'rgba(255, 255, 255, 0.58)',
+    dark: 'rgba(22, 30, 42, 0.62)',
+  },
+
+  // Hairlines.
   '--dsw-alias-border-l1': { light: 'rgba(19, 45, 83, 0.08)', dark: 'rgba(148, 180, 220, 0.08)' },
   '--dsw-alias-border-l2': { light: 'rgba(19, 45, 83, 0.14)', dark: 'rgba(148, 180, 220, 0.15)' },
-  '--dsw-alias-border-l2-darkmode-thin': { light: 'rgba(19, 45, 83, 0.1)', dark: 'rgba(148, 180, 220, 0.1)' },
-  '--dsw-alias-border-l3': { light: 'rgba(19, 45, 83, 0.22)', dark: 'rgba(148, 180, 220, 0.24)' },
-  '--dsw-alias-border-l4': { light: 'rgba(19, 45, 83, 0.32)', dark: 'rgba(148, 180, 220, 0.34)' },
-  '--dsw-alias-border-inverted': { light: 'rgba(19, 45, 83, 0.06)', dark: 'rgba(148, 180, 220, 0.12)' },
-  '--dsw-alias-border-inverted2': { light: 'rgba(19, 45, 83, 0.08)', dark: 'rgba(148, 180, 220, 0.08)' },
 
-  // Text ink.
+  // Ink.
   '--dsw-alias-label-primary': { light: '#13243E', dark: '#EAF2FC' },
   '--dsw-alias-label-secondary': { light: '#40597A', dark: '#AFC3DC' },
-  '--dsw-alias-label-tertiary': { light: '#5D7696', dark: '#8399B5' },
-  '--dsw-alias-label-caption': { light: '#7E93AC', dark: '#6B829F' },
-  '--dsw-alias-label-dimmed': { light: '#C9D4E2', dark: '#4E5F76' },
-  '--dsw-alias-label-primary-bluish': { light: '#2E5EB8', dark: '#BFD6F6' },
-  '--dsw-alias-label-primary-dimmed': { light: '#1E3556', dark: '#D7E3F4' },
-  '--dsw-alias-label-primary-inverted': { light: '#FFFFFF', dark: '#162130' },
-  '--dsw-alias-label-primary-foreground': { light: '#FFFFFF', dark: '#FFFFFF' },
 
-  // Brand (wordmark ink stays scheme ink; accents go business blue).
-  '--dsw-alias-brand-primary': { light: '#13243E', dark: '#EAF2FC' },
-  '--dsw-alias-brand-text': { light: '#13243E', dark: '#EAF2FC' },
-  '--dsw-alias-brand-primary-invert': { light: '#FFFFFF', dark: '#0C121B' },
-  '--dsw-alias-brand-primary-new-colorprimary-new-color': { light: '#3F76D8', dark: '#6E9BE8' },
+  // Accents and states.
+  '--dsw-alias-brand-primary': { light: '#3F76D8', dark: '#6E9BE8' },
+  '--dsw-alias-state-success-primary': { light: '#1E9E5A', dark: '#4ED08A' },
+  '--dsw-alias-state-warn-primary': { light: '#B4760F', dark: '#E0A63C' },
+  '--dsw-alias-state-error-primary': { light: '#C43333', dark: '#F2706E' },
+  '--dsw-alias-state-idle-primary': { light: '#7E93AC', dark: '#6B829F' },
 
-  // States.
-  '--dsw-alias-state-business-primary': { light: '#3F76D8', dark: '#6E9BE8' },
-  '--dsw-alias-state-business-tertiary': { light: '#DCE9FB', dark: '#1D2C44' },
-  '--dsw-alias-state-success-tertiary': { light: '#DDF3E4', dark: '#12271C' },
-  '--dsw-alias-state-warn-tertiary': { light: '#FCEED6', dark: '#2A2416' },
-
-  // Buttons: the primary action becomes business blue with white ink.
-  '--dsw-alias-button-primary-fill': { light: '#3F76D8', dark: '#4A7FD9' },
-  '--dsw-alias-button-primary-hover': { light: '#5C8DE0', dark: '#5E8FE6' },
-  '--dsw-alias-button-primary-dimmed': { light: '#DCE9FB', dark: '#162130' },
-  '--dsw-alias-button-info-fill': { light: '#3F76D8', dark: '#6E9BE8' },
-  '--dsw-alias-button-info-hover': { light: '#5C8DE0', dark: '#7FA8EF' },
-  '--dsw-alias-button-elevated-fill': { light: '#FFFFFF', dark: '#162130' },
-  '--dsw-alias-button-floating-fill': { light: '#FFFFFF', dark: '#162130' },
-  '--dsw-alias-button-floating-hover': { light: '#F0F5FB', dark: '#1C2A3D' },
-  '--dsw-alias-button-contrast-fill': { light: '#26364D', dark: '#EAF2FC' },
-  '--dsw-alias-button-ghost-active-fill': { light: '#DCE7F4', dark: '#1C2A3D' },
-  '--dsw-alias-button-ghost-active-hover': { light: '#E9F0F8', dark: '#162130' },
-  '--dsw-alias-button-ghost-active-border': { light: '#8FA3BC', dark: '#6B829F' },
-
-  // Interaction fills.
-  '--dsw-alias-interactive-bg-hover': { light: 'rgba(63, 118, 216, 0.08)', dark: 'rgba(126, 164, 223, 0.1)' },
-  '--dsw-alias-interactive-bg-hover-accent': { light: 'rgba(63, 118, 216, 0.14)', dark: 'rgba(126, 164, 223, 0.2)' },
-  '--dsw-alias-interactive-bg-active': { light: 'rgba(63, 118, 216, 0.2)', dark: 'rgba(126, 164, 223, 0.26)' },
-  '--dsw-alias-interactive-bg-hover-danger': { light: 'rgba(236, 19, 19, 0.05)', dark: 'rgba(242, 90, 90, 0.14)' },
-  '--dsw-alias-interactive-bg-hover-solid': { light: '#F0F5FB', dark: '#1C2A3D' },
-
-  // Markdown / code surfaces.
-  '--dsw-alias-markdown-code-block': { light: '#F0F5FB', dark: '#0D141F' },
-  '--dsw-alias-markdown-code-block-banner': { light: '#F5F8FD', dark: '#121B29' },
-  '--dsw-alias-markdown-inline-code': { light: '#E4EDF8', dark: '#172334' },
-  '--dsw-alias-markdown-citation': { light: '#EAF1F9', dark: '#1A2534' },
-  '--dsw-alias-markdown-tag': { light: '#E4EDF8', dark: '#162130' },
-  '--dsw-alias-markdown-placeholder': { light: '#EAF1F9', dark: '#131D2B' },
-  '--dsw-alias-markdown-code-segment-selected': { light: '#FFFFFF', dark: '#1C2A3D' },
-  '--dsw-alias-markdown-code-segment-unselected': { light: '#F0F5FB', dark: '#0F1723' },
-
-  // Scrollbars.
-  '--dsw-alias-scrollbar-bg-l1': { light: 'rgba(63, 118, 216, 0.28)', dark: 'rgba(126, 164, 223, 0.28)' },
-  '--dsw-alias-scrollbar-bg-l2': { light: 'rgba(63, 118, 216, 0.4)', dark: 'rgba(126, 164, 223, 0.36)' },
-  '--dsw-alias-scrollbar-hover-l1': { light: 'rgba(63, 118, 216, 0.5)', dark: 'rgba(126, 164, 223, 0.44)' },
-  '--dsw-alias-scrollbar-hover-l2': { light: 'rgba(63, 118, 216, 0.6)', dark: 'rgba(126, 164, 223, 0.52)' },
-
-  // Specific surfaces. The sidebar root fill goes transparent — the glass
-  // panel styling lives on the column itself, so no double tint.
+  // The sidebar column (and the window title-row background) goes
+  // transparent: the floating glass panel paints its own fill on the column,
+  // and the backdrop shows through the gap around it.
   '--dsw-specific-sidebar-fill': { light: 'transparent', dark: 'transparent' },
-  '--dsw-specific-sidebar-nav-item-active': { light: '#DEE9F8', dark: '#1B283A' },
-  '--dsw-specific-sidebar-nav-item-hover': { light: '#E9F0F8', dark: '#15202F' },
-  '--dsw-specific-sidebar-nav-item-active-accent': { light: '#3F76D8', dark: '#6E9BE8' },
-  '--dsw-specific-input-major': { light: '#FFFFFF', dark: '#101927' },
-  '--dsw-specific-login-input': { light: '#F0F5FB', dark: '#0D141F' },
-  '--dsw-specific-menu': { light: '#EAF1F9', dark: '#162130' },
-  '--dsw-specific-selector': { light: '#EAF1F9', dark: '#1C2A3D' },
-  '--dsw-specific-bubble': { light: '#F0F5FC', dark: '#121C2A' },
-  '--dsw-specific-bubble-highlight': { light: '#DCE9FB', dark: '#1A283A' },
-  '--dsw-specific-tip': { light: '#EAF1F9', dark: '#131D2B' },
-  '--dsw-alias-toast-bg': { light: '#1B3256', dark: '#1C2A3D' },
-  '--dsw-alias-tooltip-bg': { light: '#13243E', dark: '#162130' },
-
-  // Elevation shadows (blue-tinted depth).
-  '--dsw-shadow-lv1': { light: '0 2px 4px rgba(19, 45, 83, 0.06)', dark: '0 2px 4px rgba(2, 6, 14, 0.5)' },
-  '--dsw-shadow-lv1-blur': { light: '0 4px 12px rgba(19, 45, 83, 0.05)', dark: '0 4px 12px rgba(2, 6, 14, 0.4)' },
-  '--dsw-shadow-lv2': {
-    light: '0 4px 12px rgba(19, 45, 83, 0.05), 0 2px 8px rgba(19, 45, 83, 0.06)',
-    dark: '0 4px 12px rgba(2, 6, 14, 0.4), 0 2px 8px rgba(2, 6, 14, 0.35)',
-  },
-  '--dsw-shadow-lv3': {
-    light: '0 0 1px rgba(19, 45, 83, 0.08), 0 12px 32px rgba(19, 45, 83, 0.12)',
-    dark: '0 0 1px rgba(2, 6, 14, 0.6), 0 12px 32px rgba(2, 6, 14, 0.55)',
-  },
 }
 
 /**
- * Compatibility-mode token set: the same palette as the floating mode, but
- * every surface token turns translucent, so the fluid/wallpaper backdrop
- * shows through the STOCK layout. This is what makes the material generic —
- * any plugin that consumes the shared design tokens gets the glass for free.
+ * Compatibility mode: the same palette, with the raised surfaces turned
+ * translucent so the fluid/wallpaper backdrop shows through the STOCK layout.
+ * Nothing here touches geometry — compat mode must never move a control.
  */
 const COMPAT_SURFACE_OVERRIDES: ThemeTokenOverrides = {
+  // Compat keeps the STOCK layout, so it also keeps an opaque canvas behind
+  // it: its surfaces are only half-translucent, and letting the ambient scene
+  // show through the frame as well made body text sit on moving fluid.
+  '--dsw-alias-bg-base': { light: '#F4F8FD', dark: '#0C121B' },
   '--dsw-alias-bg-layer-1': { light: 'rgba(255, 255, 255, 0.55)', dark: 'rgba(17, 26, 39, 0.55)' },
   '--dsw-alias-bg-layer-2': { light: 'rgba(236, 242, 250, 0.5)', dark: 'rgba(22, 33, 48, 0.55)' },
-  '--dsw-alias-bg-layer-3': { light: 'rgba(226, 235, 247, 0.45)', dark: 'rgba(28, 42, 61, 0.5)' },
-  '--dsw-alias-bg-overlay': { light: 'rgba(220, 231, 244, 0.6)', dark: 'rgba(34, 51, 74, 0.6)' },
-  '--dsw-alias-bg-module-platform': { light: 'rgba(255, 255, 255, 0.55)', dark: 'rgba(17, 26, 39, 0.55)' },
-  '--dsw-alias-bg-multi-select': { light: 'rgba(255, 255, 255, 0.55)', dark: 'rgba(22, 33, 48, 0.55)' },
-  '--dsw-specific-menu': { light: 'rgba(234, 241, 249, 0.6)', dark: 'rgba(22, 33, 48, 0.6)' },
-  '--dsw-specific-selector': { light: 'rgba(234, 241, 249, 0.55)', dark: 'rgba(28, 42, 61, 0.55)' },
-  '--dsw-specific-bubble': { light: 'rgba(240, 245, 252, 0.55)', dark: 'rgba(18, 28, 42, 0.55)' },
-  '--dsw-specific-bubble-highlight': { light: 'rgba(220, 233, 251, 0.55)', dark: 'rgba(26, 40, 58, 0.55)' },
-  '--dsw-specific-tip': { light: 'rgba(234, 241, 249, 0.6)', dark: 'rgba(19, 29, 43, 0.6)' },
-  '--dsw-specific-input-major': { light: 'rgba(255, 255, 255, 0.5)', dark: 'rgba(16, 25, 39, 0.5)' },
-  '--dsw-specific-login-input': { light: 'rgba(240, 245, 251, 0.5)', dark: 'rgba(13, 20, 31, 0.5)' },
-  '--dsw-alias-markdown-code-block': { light: 'rgba(240, 245, 251, 0.5)', dark: 'rgba(13, 20, 31, 0.5)' },
-  '--dsw-alias-markdown-code-block-banner': { light: 'rgba(245, 248, 253, 0.55)', dark: 'rgba(18, 27, 41, 0.55)' },
-  '--dsw-alias-markdown-inline-code': { light: 'rgba(228, 237, 248, 0.5)', dark: 'rgba(23, 35, 52, 0.5)' },
-  '--dsw-alias-markdown-citation': { light: 'rgba(234, 241, 249, 0.55)', dark: 'rgba(26, 37, 52, 0.55)' },
-  '--dsw-alias-markdown-tag': { light: 'rgba(228, 237, 248, 0.5)', dark: 'rgba(22, 33, 48, 0.5)' },
-  '--dsw-alias-markdown-placeholder': { light: 'rgba(234, 241, 249, 0.55)', dark: 'rgba(19, 29, 43, 0.55)' },
-  '--dsw-alias-toast-bg': { light: 'rgba(27, 50, 86, 0.85)', dark: 'rgba(28, 42, 61, 0.85)' },
-  '--dsw-alias-tooltip-bg': { light: 'rgba(19, 36, 62, 0.88)', dark: 'rgba(22, 33, 48, 0.88)' },
+  '--dsw-alias-bg-overlay': { light: 'rgba(220, 231, 244, 0.72)', dark: 'rgba(34, 51, 74, 0.72)' },
+  '--dsw-alias-border-l2': { light: 'rgba(19, 45, 83, 0.2)', dark: 'rgba(148, 180, 220, 0.22)' },
 }
 
 /** Compatibility token layer: the palette plus the translucent surfaces. */
@@ -499,7 +489,6 @@ export class AquaLayer {
   private interactionDisposer: (() => void) | undefined
   private themeListener: (() => void) | undefined
   private seamDisposer: (() => void) | undefined
-  private spotlightDisposer: (() => void) | undefined
   private whaleHandle: WhaleHandle | undefined
   private meshHandle: MeshHandle | undefined
   /** Object URL of the current large-video wallpaper (revoked on replace). */
@@ -823,11 +812,6 @@ export class AquaLayer {
     document.documentElement.toggleAttribute('data-dsh-float', !compat)
     document.documentElement.toggleAttribute('data-dsh-compat', compat)
 
-    // Cursor spotlight and hover press ride the floating glass only —
-    // compat keeps the stock layout, so neither effect applies there.
-    document.documentElement.toggleAttribute(SPOTLIGHT_ATTRIBUTE, !compat && this.settings.spotlight)
-    document.documentElement.toggleAttribute(PRESS_ATTRIBUTE, !compat && this.settings.press)
-
     // Backdrop source: flip the ambient container between fluid and wallpaper.
     const ambient = document.querySelector<HTMLElement>('[data-dsh-aqua-ambient]')
     if (ambient !== null) ambient.dataset.background = this.settings.background
@@ -948,7 +932,6 @@ export class AquaLayer {
     this.applyTokens()
     this.mountFluid()
     this.startSeamStamper()
-    this.startSpotlightFeed()
     this.syncWhale()
     this.syncMesh()
   }
@@ -985,10 +968,6 @@ export class AquaLayer {
     document.documentElement.removeAttribute('data-dsh-compat')
     document.documentElement.removeAttribute('data-dsh-aqua-wallpaper')
     document.documentElement.removeAttribute('data-dsh-aqua-media')
-    document.documentElement.removeAttribute(SPOTLIGHT_ATTRIBUTE)
-    document.documentElement.removeAttribute(PRESS_ATTRIBUTE)
-    this.spotlightDisposer?.()
-    this.spotlightDisposer = undefined
     this.whaleHandle?.dispose()
     this.whaleHandle = undefined
     this.meshHandle?.dispose()
@@ -1051,9 +1030,5 @@ export class AquaLayer {
     this.seamDisposer = startSeamStamper()
   }
 
-  /** Attach the cursor-spotlight pointer feeds (idempotent per mount). */
-  private startSpotlightFeed(): void {
-    if (this.spotlightDisposer !== undefined) return
-    this.spotlightDisposer = startSpotlight()
-  }
 }
+

@@ -1,5 +1,43 @@
 # Changelog
 
+## v1.4.0
+
+适配 DeepSeek Harness 0.2.2，插件此前在该版本上无法加载。这一版是按新版重写的，不是打补丁。
+
+**修复（导致插件完全不可用的问题）**
+
+- 依赖 `@deepseek-ai/dsh-client-runtime/client` 已不存在，`defineStore` 改用 `@deepseek-ai/dsh-client-store`，否则 web 启动直接失败（`import failed`）
+- 图标 `IconCheckOutline16` 已改名，改用 `IconCheckOutlineRegular`
+- 包名、Loader 行名与 bundle 注册 id 不统一会导致模块被注册两次，web 启动中断；三者统一为 `@deepseek-ai/dsh-client-ui-aqua`
+
+**布局**
+
+- 不再改写外壳几何。旧版给侧边栏加 `margin: 12px -12px` 把内容框压到 2px 宽，收起按钮被算到 `x=-1` 掉出窗口，且 Windows 宽屏下没有展开入口，侧边栏收起后回不来
+- 侧边栏不得使用 `backdrop-filter`：它会让侧边栏成为 `position: fixed` 展开按钮的包含块，按钮脱离窗口标题栏
+- 侧边栏 padding 与 `--dsh-sidebar-inline-padding` 保持一致，否则框架用该变量做的负 margin 抵消失效
+- 输入框包裹层不再设宽度/边距（旧版因此与聊天栏左侧对不齐）
+
+**材质**
+
+- 画布 `--dsw-alias-bg-base` 改为透明，流体/壁纸背景真正透出（旧版被三层不透明底盖住）
+- 代码块、行内代码、代码块标题栏改为半透明玻璃
+- 卡片类表面（`bg-layer-1`/`bg-layer-2`/`bg-module-platform`）改为半透明，不再是一块块白板
+- 侧边栏补上玻璃材质（旧版遗漏该面板）
+
+**字体**
+
+- 正文中英混排：英文 Space Grotesk + 中文用户自定义字体（逐字形回退）
+- 移除侧边栏会话列表被硬编码的宋体字体链，字体与全站统一
+
+**性能**
+
+- 流体背景分辨率上限从 1.5x 降到 1.0x（GPU 像素量降到 1/2.25）
+- 气泡与行内代码不再使用 `backdrop-filter`（长对话中每个元素都是独立模糊合成层）
+
+**移除**
+
+- 鼠标辉光、悬停下压（需改写交互，与新版布局冲突）
+
 ## v1.3.0
 
 - 视频壁纸全面升级：浏览器原生解码、无进度条、循环播放、铺满裁剪，窗口缩放实时自适应

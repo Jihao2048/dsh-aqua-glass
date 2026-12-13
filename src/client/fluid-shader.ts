@@ -338,7 +338,13 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
   let flip = false
   let current: FluidParams = { ...params }
   const pointer = { x: 0.5, y: 0.5, smoothX: 0.5, smoothY: 0.5, vx: 0, vy: 0, svx: 0, svy: 0 }
-  const dprCap = Math.min(window.devicePixelRatio || 1, 1.5)
+  // Device-pixel cap for the display pass. The fluid is a smooth, low-frequency
+  // image seen through frosted glass and behind every pane — 1.0 device pixels
+  // per CSS pixel is indistinguishable from a 1.5-2x supersample here, while
+  // the fill cost of the display pass scales with the SQUARE of this factor
+  // (1.5x costs 2.25x the pixels per frame). The simulation itself already
+  // runs at quarter resolution.
+  const dprCap = Math.min(window.devicePixelRatio || 1, 1)
   width = Math.round(canvas.clientWidth * dprCap)
   height = Math.round(canvas.clientHeight * dprCap)
   canvas.width = width

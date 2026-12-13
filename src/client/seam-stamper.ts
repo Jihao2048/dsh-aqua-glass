@@ -1,18 +1,27 @@
 /**
  * Runtime seam stamper.
  *
- * The Aqua stylesheet keys off stable data-* hooks (`data-dsh-frame`,
- * `data-dsh-sidebar-root`, `data-hero-headline`, …). In the monorepo those
- * hooks are authored into the base packages' source; for a self-contained
- * distribution (installed against a stock DSH) this module stamps them onto
- * the matching elements at runtime, so the stylesheet works with zero base
- * edits. Each selector uses only stable attributes already present in the
- * stock UI (`data-composer-card`, `data-conversation-composer-overlay`,
- * ARIA roles) or lightningcss-preserved class-name substrings.
+ * The Aqua stylesheet must hang off DOM that survives framework updates. This
+ * module attaches one `data-dsh-aqua-*` hook per surface, resolved from the
+ * attributes the shell already sets on its own elements — never from hashed
+ * CSS-module class names, which change between builds, and never by moving
+ * anything.
  *
- * Stamps are idempotent and inert without the `data-dsh-aqua` root attribute
- * (the whole stylesheet is gated on it), so they are simply left in place when
- * the layer flips off — "off" still renders the exact stock UI.
+ * Why it stamps instead of styling those attributes directly: the hooks are
+ * namespaced to this plugin, so the stylesheet can be gated on them and the
+ * whole theme disappears cleanly when the layer flips off. The stamped
+ * attributes are inert on their own.
+ *
+ * The selectors below are the shell's own published hooks:
+ * - `[data-phase]` — the conversation view container (`hero` / `active`).
+ * - `[data-composer-card]` — the composer card.
+ * - `[data-composer-dock]` — the stats band docked under the composer.
+ * - `[data-conversation-header-*]` — the session header row parts.
+ * - `[data-sidebar-toggle]` / `[data-sidebar-opener]` — sidebar controls.
+ * - `[data-message-bubble]` — a chat message bubble.
+ *
+ * Stamps are idempotent and the observer only reacts to added nodes, so a
+ * long session does not re-scan the document on every keystroke.
  */
 
 interface Seam {
@@ -25,35 +34,31 @@ interface Seam {
 }
 
 const SEAMS: readonly Seam[] = [
-  // The layout frame: the sidebar column's direct parent.
-  { attribute: 'data-dsh-frame', selector: ':has(> [class*="sidebarCol"])' },
-  // The sidebar content root (topmost `root` under the column — settings
-  // internals also carry a `root` class but sit deeper, so first match wins).
-  { attribute: 'data-dsh-sidebar-root', selector: '[class*="sidebarCol"] [class*="root"]', first: true },
-  // New-session button (the raised-surface seam).
-  { attribute: 'data-dsh-surface', selector: 'button[class*="newSession"]' },
-  // Trajectory view (the only composer-overlay view today).
-  { attribute: 'data-dsh-trajectory', selector: '[data-conversation-composer-overlay]' },
-  // Details panel (topmost `root` under the details column).
-  { attribute: 'data-dsh-details', selector: '[class*="detailsCol"] [class*="root"]', first: true },
-  // Composer bar root: the composer card's direct parent.
-  { attribute: 'data-dsh-inputbar', selector: ':has(> [data-composer-card])' },
-  // Composer attach "+" button.
-  { attribute: 'data-dsh-add', selector: '[data-composer-card] [class*="add"]' },
-  // Session stats line under the composer (composer.dock slot).
-  { attribute: 'data-dsh-stats', selector: '[data-slot="conversation.composer.dock"] [class*="root"]' },
-  // Spotlight / hover-tilt panes: the floating-glass surfaces the cursor
-  // glow and the geometric press target. The inputbar (composer + its
-  // docked stats band) is ONE spot so the fused piece tilts and glows
-  // together; the small + bead and chat bubbles stay out so the effect
-  // reads as "the glass panes", not every surface.
-  { attribute: 'data-dsh-aqua-spot', selector: 'header', first: true },
-  { attribute: 'data-dsh-aqua-spot', selector: '[class*="sidebarCol"]', first: true },
-  { attribute: 'data-dsh-aqua-spot', selector: '[data-dsh-inputbar]' },
-  { attribute: 'data-dsh-aqua-spot', selector: '[data-dsh-trajectory]' },
-  { attribute: 'data-dsh-aqua-spot', selector: '[data-dsh-surface]' },
-  // The sidebar wordmark button (its badge plate gets the official pill).
-  { attribute: 'data-dsh-wordmark', selector: '[class*="sidebarCol"] [class*="brand"]', first: true },
+  // Sidebar column (README: the sidebar is one of the frosted panes). The
+  // column itself is the frame's grid cell; the seam goes on it so the fill,
+  // radius and shadow land on the whole pane. Nothing here changes its box —
+  // the shell measures this column for its window-chrome strip.
+  { attribute: 'data-dsh-aqua-sidebar', selector: '[class*="sidebarCol"]', first: true },
+
+  // Session header row (title, tabs, actions). The seam is the whole
+  // `<header>` element, not one of its inner divs: the inner
+  // `data-conversation-header-leading` only wraps the leading controls, and
+  // styling that would leave the title and utilities outside the card.
+  { attribute: 'data-dsh-aqua-header', selector: 'header', first: true },
+
+  // Composer card and its docked stats band, fused into one glass piece.
+  { attribute: 'data-dsh-aqua-composer', selector: '[data-composer-card]', first: true },
+  { attribute: 'data-dsh-aqua-dock', selector: '[data-composer-dock]', first: true },
+
+  // The conversation body and its scrollport.
+  { attribute: 'data-dsh-aqua-body', selector: '[data-conversation-content]', first: true },
+  { attribute: 'data-dsh-aqua-scroll', selector: '[data-conversation-scroll]', first: true },
+
+  // Chat bubbles (the raised-surface seam inside the transcript).
+  { attribute: 'data-dsh-aqua-bubble', selector: '[data-message-bubble]' },
+
+  // Trajectory view, when the user switches to it.
+  { attribute: 'data-dsh-aqua-trajectory', selector: '[data-conversation-composer-overlay]', first: true },
 ]
 
 function stamp(seam: Seam): void {
@@ -72,12 +77,21 @@ function stampAll(): void {
 }
 
 /**
- * Stamp the seams once, then keep them stamped as React remounts nodes.
+ * Stamp the seams once, then keep them stamped as React mounts new nodes.
  * @returns a disposer that disconnects the observer.
  */
 export function startSeamStamper(): () => void {
   stampAll()
-  const observer = new MutationObserver(() => { stampAll() })
+  // A childList-only observer misses nothing that matters here: every seam is
+  // a newly MOUNTED element, and React never turns an existing plain div into
+  // a composer card.
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.addedNodes.length === 0) continue
+      stampAll()
+      return
+    }
+  })
   observer.observe(document.documentElement, { childList: true, subtree: true })
   return () => { observer.disconnect() }
 }

@@ -7,12 +7,44 @@
  * (never hashed module classes) so the layer survives recompiles.
  * ========================================================================== */
 
-/* ---------- Canvas: body paints the base color; the frame goes transparent
-   so the ambient glow (::after) shows through the main column. The
-   conversation and details surfaces paint their own opaque base fill over
-   the frame —lift them too, or the glow never reaches the eye. ---------- */
+/* ---------- Canvas: the ambient scene is the page background ----------
+   The fluid board / wallpaper is injected at `z-index: -1` on <html>, i.e.
+   BEHIND every element background. The shell paints `--dsw-alias-bg-base`
+   opaquely on several stacked layers:
+
+     .frame       (the whole window)   background: var(--dsw-alias-bg-base)
+     .centerCol   (the chat column)    background: var(--dsw-alias-bg-base)
+     Conversation root                 background: var(--dsw-alias-bg-base)
+
+   So overriding that token with an opaque color hides the scene completely:
+   the transcript sits on flat paint and the glass panes have nothing to blur.
+   In float mode the token is therefore fully transparent and the body paints
+   a barely-tinted veil instead — enough to keep text legible over a busy
+   wallpaper, thin enough to let the fluid read through. Compat mode keeps
+   the stock opaque canvas (see the compat block at the end). */
+[data-dsh-float] {
+  --dsw-alias-bg-base: transparent;
+}
+
 [data-dsh-aqua] body {
-  background: var(--dsw-alias-bg-base);
+  background: transparent;
+}
+
+/* A whisper of scheme-tinted veil over the scene: the fluid board and most
+   wallpapers are legible on their own, so this stays at a few percent.
+   `z-index: -1` is safe here: the veil is a child of <body>, so it stacks
+   behind the app's content but still above the html-level ambient scene. */
+[data-dsh-aqua][data-dsh-float] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(244, 248, 253, 0.28);
+}
+
+[data-dsh-aqua][data-dsh-float] body[data-ds-dark-theme]::before {
+  background: rgba(8, 12, 18, 0.34);
 }
 
 /* ---------- Knobs: the settings row writes --dsh-aqua-blur (px),
@@ -28,14 +60,14 @@
   /* Dark glass is a NEUTRAL cool gray, not blue: raising frost to max would
      otherwise reveal the blue base and read as a blue slab in dark mode. */
   --dsh-aqua-glass-card-dark: color-mix(in srgb, rgb(34 38 47) calc(50% * var(--dsh-aqua-frost, 1)), transparent);
-}
-
-[data-dsh-aqua] [data-dsh-frame] {
-  background: transparent;
+  /* Lighter cells riding on top of a card (chat bubbles, docked rows). */
+  --dsh-aqua-glass-cell-light: color-mix(in srgb, rgb(255 255 255) calc(28% * var(--dsh-aqua-frost, 1)), transparent);
+  --dsh-aqua-glass-cell-dark: color-mix(in srgb, rgb(58 64 78) calc(34% * var(--dsh-aqua-frost, 1)), transparent);
 }
 
 [data-dsh-aqua] [data-phase],
-[data-dsh-aqua] [data-dsh-details] {
+[data-dsh-aqua] [data-conversation-content],
+[data-dsh-aqua] [data-conversation-scroll] {
   background: transparent;
 }
 
@@ -309,7 +341,7 @@
 [data-dsh-float] [role='menu'],
 [data-dsh-float] [role='dialog'],
 [data-dsh-float] [role='alert'],
-[data-dsh-float] [data-dsh-surface] {
+[data-dsh-float] button[data-dsh-aqua-new] {
   border-radius: 14px;
 }
 
@@ -317,24 +349,24 @@
    like the composer attach "+" bead. Its frost rides --dsh-aqua-surface-frost
    (the frost knob + 20 points, written by the layer), so it always reads
    noticeably frosted relative to the cards around it. */
-[data-dsh-float] [data-dsh-surface] {
+[data-dsh-float] button[data-dsh-aqua-new] {
   background: color-mix(in srgb, rgb(255 255 255) calc(62% * var(--dsh-aqua-surface-frost, 1)), transparent);
   border: 1px solid rgba(19, 45, 83, 0.16);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
   backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
 }
 
-[data-dsh-float] [data-dsh-surface]:hover:not(:disabled) {
+[data-dsh-float] button[data-dsh-aqua-new]:hover:not(:disabled) {
   background: color-mix(in srgb, rgb(255 255 255) calc(74% * var(--dsh-aqua-surface-frost, 1)), transparent);
 }
 
-[data-dsh-float] body[data-ds-dark-theme] [data-dsh-surface] {
+[data-dsh-float] body[data-ds-dark-theme] button[data-dsh-aqua-new] {
   background: color-mix(in srgb, rgb(42 46 56) calc(62% * var(--dsh-aqua-surface-frost, 1)), transparent);
   border-color: rgba(148, 180, 220, 0.2);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-[data-dsh-float] body[data-ds-dark-theme] [data-dsh-surface]:hover:not(:disabled) {
+[data-dsh-float] body[data-ds-dark-theme] button[data-dsh-aqua-new]:hover:not(:disabled) {
   background: color-mix(in srgb, rgb(54 58 70) calc(70% * var(--dsh-aqua-surface-frost, 1)), transparent);
 }
 
@@ -358,34 +390,37 @@
 
 /* Composer attach "+": frosted circle over the card's own glass, so the
    control reads as a brighter bead on the glass rather than a solid token. */
-[data-dsh-float] [data-dsh-add] {
+[data-dsh-float] [data-composer-card] [class*='add'] {
   background: color-mix(in srgb, rgb(255 255 255) calc(40% * var(--dsh-aqua-frost, 1)), transparent);
   border: 1px solid rgba(19, 45, 83, 0.18);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
   backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
 }
 
-[data-dsh-float] [data-dsh-add]:hover:not(:disabled) {
+[data-dsh-float] [data-composer-card] [class*='add']:hover:not(:disabled) {
   background: color-mix(in srgb, rgb(255 255 255) calc(58% * var(--dsh-aqua-frost, 1)), transparent);
 }
 
-[data-dsh-float] body[data-ds-dark-theme] [data-dsh-add] {
+[data-dsh-float] body[data-ds-dark-theme] [data-composer-card] [class*='add'] {
   background: color-mix(in srgb, rgb(42 46 56) calc(40% * var(--dsh-aqua-frost, 1)), transparent);
   border-color: rgba(148, 180, 220, 0.25);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-[data-dsh-float] body[data-ds-dark-theme] [data-dsh-add]:hover:not(:disabled) {
+[data-dsh-float] body[data-ds-dark-theme] [data-composer-card] [class*='add']:hover:not(:disabled) {
   background: color-mix(in srgb, rgb(54 58 70) calc(52% * var(--dsh-aqua-frost, 1)), transparent);
 }
 
 /* Chat bubbles become glass: dark mode = black glass, light = frosted
-   white, both with a backdrop blur so the fluid shimmers behind the text. */
+   white. NO backdrop-filter here: a long transcript holds one bubble per
+   message, and each blurred bubble is a compositing layer that the engine
+   must re-blur every time the animated canvas behind it repaints — the load
+   grows with conversation length. The translucent fill alone reads as glass
+   against the scene, so the blur buys nothing worth that cost. */
 [data-dsh-float] [class*='bubble'] {
   border-radius: 14px;
   border: 1px solid rgba(19, 45, 83, 0.14);
-  background: color-mix(in srgb, rgb(255 255 255) calc(42% * var(--dsh-aqua-frost, 1)), transparent);
-  backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
+  background: color-mix(in srgb, rgb(255 255 255) calc(46% * var(--dsh-aqua-frost, 1)), transparent);
 }
 
 [data-dsh-float] body[data-ds-dark-theme] [class*='bubble'] {
@@ -439,69 +474,11 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
     0 10px 36px rgba(2, 6, 14, 0.5);
 }
 
-/* Fused state: once the stats line is docked underneath, the WHOLE inputbar
-   becomes ONE glass slab — a single background, blur, border and shadow on
-   the wrapper. The card and stats turn transparent inside it (their blur
-   and tone can never drift apart again); only the hairline divider at the
-   seam stays. The slab shrinks to its content width (max-content) so the
-   glass hugs the composer exactly. */
-[data-dsh-aqua][data-dsh-float] [data-dsh-inputbar]:has([data-dsh-stats]) {
-  width: calc(var(--dsh-chat-content-width) + 32px);
-  max-width: none;
-  margin: 0 auto 12px;
-  padding: 0;
-  border: 1px solid rgba(19, 45, 83, 0.26);
-  border-radius: 24px;
-  background: var(--dsh-aqua-glass-card-light);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 10px 36px rgba(19, 45, 83, 0.16);
-  backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
-}
+/* The fused composer + dock band is painted entirely on the two seams above
+   (data-dsh-aqua-composer / -dock). Nothing here may touch the wrapper that
+   holds them: it is a shell-owned seat, and resizing it was what detached
+   the input row from the transcript column. */
 
-[data-dsh-float] body[data-ds-dark-theme] [data-dsh-inputbar]:has([data-dsh-stats]) {
-  border-color: rgba(148, 180, 220, 0.32);
-  background: var(--dsh-aqua-glass-card-dark);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 10px 36px rgba(2, 6, 14, 0.5);
-}
-
-[data-dsh-float] [data-dsh-inputbar]:has([data-dsh-stats]) [data-composer-card] {
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
-[data-dsh-float] [data-dsh-inputbar]:has([data-dsh-stats]) [data-composer-card]::after {
-  display: none;
-}
-
-[data-dsh-float] [data-dsh-inputbar]:has([data-dsh-stats]) [data-dsh-stats] {
-  width: 100%;
-  max-width: none;
-  /* Dock at the very bottom of the slab: the band's MIN height equals the
-     24px corner radius, so the divider lands exactly where the left/right
-     bottom corners start to curve. Block layout (not flex) keeps the stock
-     single-line ellipsis, so long stats never spill past the right edge. */
-  margin: auto 0 0;
-  min-height: 24px;
-  box-sizing: border-box;
-  display: block;
-  padding: 2px 16px;
-  border: none;
-  border-top: 1px solid rgba(19, 45, 83, 0.18);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
-[data-dsh-float] body[data-ds-dark-theme] [data-dsh-inputbar]:has([data-dsh-stats]) [data-dsh-stats] {
-  border-top-color: rgba(148, 180, 220, 0.24);
-}
 
 [data-dsh-float] [data-composer-card]::after {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' fill='none' rx='24' ry='24' stroke='black' stroke-width='2' stroke-dasharray='4 4'/%3E%3C/svg%3E");
@@ -520,239 +497,171 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   --dsl-search-radius: 14px;
 }
 
-/* ---------- Session header: a detached glass card, same recipe as the
-   composer. The bottom edge opens into the chat —no bottom border and a
-   shallow shadow, so the original header/chat divider line is gone. ---------- */
-[data-dsh-float] header {
-  margin: 12px 16px 0;
-  padding: 10px 16px 8px;
-  border: 1px solid rgba(19, 45, 83, 0.26);
-  border-bottom-color: transparent;
-  border-radius: 20px;
-  background: var(--dsh-aqua-glass-card-light);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 10px 34px rgba(19, 45, 83, 0.16);
+/* ---------- Code surfaces: translucent fill, blur only on BLOCKS ----------
+   The code tokens above already make these fills translucent, which is what
+   gives them their glass read. The blur is applied to fenced blocks only.
+
+   Inline code deliberately gets NO backdrop-filter. A transcript can hold
+   hundreds of `<code>` pills, and `backdrop-filter` is the most expensive
+   compositing operation in the engine: every one of those elements becomes
+   its own backdrop root that must be re-blurred whenever anything behind it
+   changes — which, on a themed canvas with an animated fluid board, is every
+   frame. That is a measurable background CPU/GPU load for a visual difference
+   the translucent fill already covers.
+
+   `pre` has the same property but appears a few times per turn rather than
+   hundreds, so the blur stays there. Neither element contains a
+   position:fixed descendant, so no containing block is hijacked. */
+[data-dsh-float] pre,
+[data-dsh-float] [class*='codeBlock'],
+[data-dsh-float] [class*='codeblock'] {
   backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
 }
 
-[data-dsh-float] header::after {
-  display: none;
-}
+/* ---------- Mica (floating) material ----------
+   Almost every rule in this block is MATERIAL ONLY: fill, blur, radius,
+   shadow and hairline.
 
-[data-dsh-float] body[data-ds-dark-theme] header {
-  border-color: rgba(148, 180, 220, 0.32);
-  border-bottom-color: transparent;
-  background: var(--dsh-aqua-glass-card-dark);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 8px 30px rgba(2, 6, 14, 0.32);
-}
+   The one exception is the gutter on the two content cards (the header row
+   and the composer card), and it is deliberately narrow. An earlier build
+   inset the SIDEBAR and the composer WRAPPER too; those carry shell
+   bookkeeping this layer must not disturb:
+   - the sidebar root owns `--dsh-sidebar-inline-padding`, which the shell
+     mirrors as a negative margin to stretch its window-chrome strip — that
+     strip is where the collapse toggle is anchored;
+   - the Windows titlebar offset (`--dsh-frame-chrome-top`) shifts the whole
+     frame, so any margin measured from the frame's top edge pushes the cards
+     under the drag strip and strands the toggle.
 
-/* Collapsed: the floating rail reaches 12px into the chat gutter, so the
-   header card steps right (28px inset = 16px clear of the rail's edge) —
-   the sidebar keeps its geometry, the top bar does the adjusting. */
-[data-dsh-float] [data-dsh-frame][data-sidebar-collapsed] header {
-  margin-left: 28px;
-}
+   The header row and composer card are plain flow children: no control is
+   positioned against their boxes, so insetting them only changes how they
+   read, never where anything lands. */
 
-/* ---------- Sidebar: header-style glass card. Light = neutral cool white
-   (no green cast) with a luminous right edge; dark keeps its green-teal
-   tint. ---------- */
-[data-dsh-float] [class*='sidebarCol'] {
-  position: relative;
-  /* Above the header card (8): the settings panel is a fixed overlay
-     trapped in this stacking context, so the sidebar itself must outrank
-     the header or the panel's top edge sits under the top bar. */
-  z-index: 9;
-  margin: 12px;
-  padding: 10px 12px 14px;
-  border: 1px solid rgba(19, 45, 83, 0.26);
-  border-right: 1px solid rgba(150, 190, 245, 0.65);
-  border-radius: 20px;
-  background: var(--dsh-aqua-glass-card-light);
-  backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 10px 34px rgba(19, 45, 83, 0.16);
-  overflow: hidden;
-}
-
-[data-dsh-float] body[data-ds-dark-theme] [class*='sidebarCol'] {
-  border-color: rgba(148, 180, 220, 0.32);
-  border-right: 1px solid rgba(148, 180, 220, 0.2);
-  background: var(--dsh-aqua-glass-card-dark);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 8px 30px rgba(2, 6, 14, 0.32);
-}
-
-/* Collapsed rail: floats too (mica mode). The rail keeps the app's own
-   geometry: the frame's grid track slides 256→56 (300ms) while the app
-   fades the frozen wide content out (150ms) — pinning a width here would
-   clip the outgoing content instantly and hide that fade. The floating gap
-   comes from a 12px left margin plus a matching negative right margin
-   (outer size unchanged — the main column does not move; the rail just
-   reaches 12px into the chat gutter). Top/bottom margins are 12px too,
-   aligning the rail with the header card's top and the composer's bottom.
-   Padding must be zeroed explicitly: the expanded rule's 12px horizontal
-   padding would otherwise shove the rail buttons out of the narrow column.
-   Compat mode has no data-dsh-float, so it keeps the stock rail untouched. */
-[data-dsh-float] [data-dsh-frame][data-sidebar-collapsed] [class*='sidebarCol'] {
-  margin: 12px -12px 12px 12px;
-  padding: 0;
-  border-radius: 16px;
-  /* The right margin rides the same clock as the fade, so the rail eases
-     into its floating spot as the wide content dissolves. The transform
-     entry keeps the hover press smooth while collapsed (the collapsed rule
-     out-ranks the press transition, so it must carry transform too). */
-  transition: margin 150ms var(--ds-ease-in-out), border-radius 150ms var(--ds-ease-in-out), transform 0.1s ease-out;
-}
-
-/* The sidebar root freezes at the expanded column width via an inline
-   style (the collapse crossfade needs it) —release it so the content
-   follows the glass panel's width instead of overflowing its right edge.
-   Scoped to the dedicated seam: a broad `[class*='root']` selector would
-   also hit the settings panel (which renders inside the sidebar column)
-   and collapse its rows into vertical text. */
-[data-dsh-float] [data-dsh-frame]:not([data-sidebar-collapsed]) [data-dsh-sidebar-root] {
-  width: 100% !important;
-}
-
-/* ---------- Trajectory view: a glass panel aligned with the header card's
-   left/right edges (16px insets), frosted like the other surfaces. ---------- */
-[data-dsh-float] [data-dsh-trajectory] {
-  margin: 8px 16px 12px;
-  width: calc(100% - 32px);
-  height: calc(100% - 20px);
-  border: 1px solid rgba(19, 45, 83, 0.26);
-  border-radius: 20px;
+/* Header row: a frosted plate, inset so it reads as a floating pane. */
+[data-dsh-float] [data-dsh-aqua-header] {
+  border-radius: 18px;
+  margin: 8px 12px;
   background: var(--dsh-aqua-glass-card-light);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 10px 34px rgba(19, 45, 83, 0.16);
+    0 8px 28px rgba(19, 45, 83, 0.12);
   backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
-  overflow: hidden;
 }
 
-[data-dsh-float] body[data-ds-dark-theme] [data-dsh-trajectory] {
-  border-color: rgba(148, 180, 220, 0.32);
+[data-dsh-float] body[data-ds-dark-theme] [data-dsh-aqua-header] {
   background: var(--dsh-aqua-glass-card-dark);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 8px 30px rgba(2, 6, 14, 0.32);
+    0 8px 28px rgba(2, 6, 14, 0.28);
 }
 
-/* The toolbar and timeline surfaces go transparent so the glass shows through. */
-[data-dsh-float] [data-dsh-trajectory] [role='toolbar'],
-[data-dsh-float] [data-dsh-trajectory] section[aria-label='Trajectory timeline'] {
+/* The conversation body is a clear pane: the backdrop (fluid board or
+   wallpaper) reads through it, so the transcript floats on the scene. This is
+   the README's design — the frosted panes are the header, sidebar, composer,
+   stats line and trajectory view; the transcript itself is the clear window
+   between them. */
+[data-dsh-float] [data-dsh-aqua-body],
+[data-dsh-float] [data-dsh-aqua-scroll] {
   background: transparent;
 }
 
-/* ---------- Stats line: the composer card's docked footer (original
-   styling). It shares the card's glass blur/width/border; the distinction
-   is a hairline divider at the seam plus a slightly more transparent
-   (recessed) fill. The seam itself is glued by the spotlight layer's fuse
-   strip (see below), so the two still read as one piece on screen. ---------- */
-[data-dsh-float] [data-dsh-inputbar]:not([class*='hero']) {
-  padding-bottom: 12px;
+/* Sidebar pane: fill, radius and shadow only.
+   The column's BOX stays exactly as the shell laid it out: it is the grid
+   cell the shell measures to stretch its window-chrome strip, and the
+   collapse toggle is anchored to that strip. Setting margin/padding/width
+   here is what once drove the column to 2px and put the toggle off-screen.
+
+   NO `backdrop-filter` HERE, and this is a hard constraint rather than a
+   style choice. The shell styles the collapse toggle `position: fixed` so it
+   can sit in the window-chrome strip at the top-left. A `backdrop-filter`
+   on any ancestor makes that ancestor the containing block for fixed
+   descendants, so the toggle stops resolving against the viewport and
+   detaches from its strip — it ends up floating wherever the column's box
+   happens to be. `filter`, `transform`, `perspective`, `contain: paint` and
+   `will-change` on these properties have the same effect; none of them may
+   be set on this column or on any other ancestor of the toggle (the frame,
+   the sidebar column, the sidebar root).
+   The pane therefore takes a more opaque flat fill instead of a real
+   backdrop blur — visually the same frosted slab, with the toggle intact. */
+[data-dsh-float] [data-dsh-aqua-sidebar] {
+  border-radius: 20px;
+  background: color-mix(in srgb, rgb(255 255 255) calc(78% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 10px 34px rgba(19, 45, 83, 0.14);
 }
 
-[data-dsh-float] [data-dsh-stats] {
-  position: relative;
-  z-index: 8;
-  width: calc(var(--dsh-chat-content-width) + 32px);
-  max-width: none;
-  margin: 0 auto;
-  padding: 2px 16px;
+[data-dsh-float] body[data-ds-dark-theme] [data-dsh-aqua-sidebar] {
+  background: color-mix(in srgb, rgb(26 30 38) calc(82% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 10px 34px rgba(2, 6, 14, 0.3);
+}
+
+/* Composer: one frosted slab, inset to match the header card. */
+[data-dsh-float] [data-dsh-aqua-composer] {
+  border-radius: 22px;
+  margin: 0 8px 8px;
   border: 1px solid rgba(19, 45, 83, 0.26);
-  /* The ONLY seam cue: one hairline between the two pieces of the same
-     glass slab (the composer card drops its bottom border when fused). */
-  border-top: 1px solid rgba(19, 45, 83, 0.18);
-  border-radius: 0 0 24px 24px;
-  /* Continues the card's FLAT tone exactly, so the two read as one piece
-     of glass with no tonal step at the seam. */
   background: var(--dsh-aqua-glass-card-light);
-  box-shadow: 0 10px 36px rgba(19, 45, 83, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 12px 36px rgba(19, 45, 83, 0.16);
   backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
-  /* Stats text: neutral slate (dark on light glass, near-white on dark
-     glass) — kills the stock blue-gray cast. */
+}
+
+[data-dsh-float] body[data-ds-dark-theme] [data-dsh-aqua-composer] {
+  border-color: rgba(148, 180, 220, 0.32);
+  background: var(--dsh-aqua-glass-card-dark);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 12px 36px rgba(2, 6, 14, 0.34);
+}
+
+/* The docked stats band closes the slab: same fill, bottom radii, one hairline
+   as the only seam cue. */
+[data-dsh-float] [data-dsh-aqua-dock] {
+  border-radius: 0 0 22px 22px;
+  border-top: 1px solid rgba(19, 45, 83, 0.18);
+  background: var(--dsh-aqua-glass-card-light);
+  backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
   color: rgb(38 46 62 / 0.9);
 }
 
-[data-dsh-float] body[data-ds-dark-theme] [data-dsh-stats] {
-  border-color: rgba(148, 180, 220, 0.32);
+[data-dsh-float] body[data-ds-dark-theme] [data-dsh-aqua-dock] {
   border-top-color: rgba(148, 180, 220, 0.24);
   background: var(--dsh-aqua-glass-card-dark);
-  box-shadow: 0 10px 36px rgba(2, 6, 14, 0.5);
-  color: rgb(228 236 248 / 0.92);
+  color: rgb(214 224 238 / 0.9);
 }
 
-/* Composer placeholder: neutral, scheme-adaptive — no blue hint. */
-[data-dsh-float] [data-composer-card] textarea::placeholder {
+/* Composer text: neutral ink instead of the stock blue cast. */
+[data-dsh-float] [data-dsh-aqua-composer] textarea::placeholder {
   color: rgb(55 64 84 / 0.5);
 }
 
-[data-dsh-float] body[data-ds-dark-theme] [data-composer-card] textarea::placeholder {
+[data-dsh-float] body[data-ds-dark-theme] [data-dsh-aqua-composer] textarea::placeholder {
   color: rgb(205 216 234 / 0.52);
 }
 
-/* ---------- Cursor spotlight glow: the official feature-card glow on the
-   glass panes. The overlay div (data-dsh-aqua-glow) is appended inside every
-   data-dsh-aqua-spot pane by the controller, which writes the cursor
-   position into the inline background per pointermove and lights the pane
-   with the data-spot-on marker. The glow sits BEHIND the glass (z-index -1)
-   so the light diffuses through the translucent surface and never covers
-   the content or the outline. ---------- */
-[data-dsh-aqua][data-dsh-aqua-spotlight] [data-dsh-aqua-spot] {
-  position: relative;
-  /* A stacking context per pane: the glow sits at z-index -1 INSIDE it. */
-  isolation: isolate;
+/* Chat bubbles: a lightly raised surface on the clear pane. */
+[data-dsh-float] [data-dsh-aqua-bubble] {
+  border-radius: 14px;
+  background: var(--dsh-aqua-glass-cell-light);
 }
 
-/* The injected glow div must never affect layout: inert by default (compat
-   mode / toggle off), absolute-positioned only while the glow is on. */
-[data-dsh-aqua] [data-dsh-aqua-glow] {
-  display: none;
+[data-dsh-float] body[data-ds-dark-theme] [data-dsh-aqua-bubble] {
+  background: var(--dsh-aqua-glass-cell-dark);
 }
 
-[data-dsh-aqua][data-dsh-aqua-spotlight] [data-dsh-aqua-glow] {
-  display: block;
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  z-index: -1;
-  /* The glow color follows the fluid tone: the layer writes
-     --dsh-aqua-spot-color on <html> from the 色调 slider. */
+/* Trajectory view: a frosted panel over the same scene. */
+[data-dsh-float] [data-dsh-aqua-trajectory] {
+  border-radius: 20px;
+  background: var(--dsh-aqua-glass-card-light);
+  backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
 }
 
-[data-dsh-aqua][data-dsh-aqua-spotlight] [data-dsh-aqua-spot][data-spot-on] [data-dsh-aqua-glow] {
-  opacity: 1;
-}
-
-/* The fused composer + stats spot is an invisible wrapper (no radius of its
-   own) — give its glow the fused card's 24px corners. */
-[data-dsh-aqua][data-dsh-aqua-spotlight] [data-dsh-inputbar][data-dsh-aqua-spot] [data-dsh-aqua-glow] {
-  border-radius: 24px;
-}
-
-/* While the settings dialog is open, the sidebar must not carry ANY
-   backdrop-filter: it re-anchors the dialog's fixed overlay into the column
-   (the panel traps at 254px instead of its 800px design). */
-[data-dsh-aqua][data-dsh-float] [class*='sidebarCol']:has([role='dialog']) {
-  backdrop-filter: none;
-}
-
-/* ---------- Hover tilt: the geometric press is JS-driven (spotlight.ts
-   writes `perspective(800px) rotateX/rotateY` inline, tracking the cursor —
-   cursor right ⇒ right edge sinks, left edge lifts). A short transform
-   transition smooths both the press-in and the eased return, so the pane
-   glides into the press instead of flashing. */
-[data-dsh-float][data-dsh-aqua-press] [data-dsh-aqua-spot] {
-  transition: transform 0.1s ease-out;
+[data-dsh-float] body[data-ds-dark-theme] [data-dsh-aqua-trajectory] {
+  background: var(--dsh-aqua-glass-card-dark);
 }
 
 /* ---------- Settings panel glass: material-only — a fixed 50px backdrop
@@ -860,14 +769,19 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   text-shadow: 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 2px rgba(19, 45, 83, 0.08);
 }
 
+/* Display headings: dialog titles get a touch more weight and tracking.
+   The family is INHERITED here on purpose. An earlier revision pinned a
+   serif CJK chain ('Noto Serif SC', Songti, SimSun) on these two selectors,
+   which silently overrode the user's interface font: sidebar session rows
+   (`[role='treeitem']`) rendered in Songti while every other surface used the
+   chosen family, so the sidebar read as a different typeface. Only weight and
+   tracking belong to a "display" treatment — the family is the user's. */
 [data-dsh-float] [role='dialog'] h2 {
-  font-family: 'Space Grotesk Variable', 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 [data-dsh-float] [role='treeitem'] {
-  font-family: 'Space Grotesk Variable', 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   font-weight: 500;
 }
 
@@ -957,3 +871,4 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
     opacity: 0;
   }
 }
+

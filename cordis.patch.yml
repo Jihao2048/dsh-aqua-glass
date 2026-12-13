@@ -1,9 +1,11 @@
-# npm distribution patch layer: registers the Aqua client plugin into the
-# profile's browser roster. Installing the npm package with
-#   dsh plugin --profile web add dsh-client-ui-aqua
-# pulls this patch into the profile's layer stack, and the row below makes
-# the web UI load the plugin's bundled client (the package's `dsh.client`
-# declaration marks it as a browser-roster entry).
+# Aqua glass theme: one Host-side Loader row. The browser half is discovered
+# through package.json's `dsh.client` declaration, so it needs no second row.
+#
+# The row name, the package name, and the id the bundle registers itself with
+# (`window.__ModuleLoader__.load({ id })` inside lib/client.js) must all be the
+# same string. The module loader keys its factory table by that id; when a
+# second graph row points at the same bundle under a different name, the bundle
+# runs twice and boot dies with a duplicate-factory-registration error.
 - insert:
     - id: ui-aqua
-      name: 'dsh-client-ui-aqua'
+      name: '@deepseek-ai/dsh-client-ui-aqua'

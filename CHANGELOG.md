@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.4.1
+
+- 修复危险命令确认框不透明：`--dsw-specific-input-major` 改为半透明玻璃
+- README 新增「反馈与贡献」：请开 issue 描述问题与解决思路，不接收 pull request
+
 ## v1.4.0
 
 适配 DeepSeek Harness 0.2.2，插件此前在该版本上无法加载。这一版是按新版重写的，不是打补丁。

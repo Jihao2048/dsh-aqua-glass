@@ -89,3 +89,17 @@ Known trade-offs:
 - **Bubbles and inline code use translucent fills instead of backdrop blur.** In a long conversation every bubble and every inline-code run would become its own compositing layer, and the blur measurably slows rendering.
 - **Code keeps the stock monospace typeface** rather than following the interface font; coupling CJK interface faces into code reads poorly.
 
+## Feedback and contributions
+
+**Please open an issue rather than a pull request.**
+
+An issue should cover:
+
+- **The problem** — what you see and what you expect. Screenshots help for anything visual.
+- **Versions** — your DSH version and plugin version.
+- **Your read on it** — the cause you suspect and how you would fix it.
+
+Pull requests are not accepted because every change in this repository has to be verified against a running Harness — layout and material changes in particular can only be checked by actually booting the shell and confirming the chrome geometry survived. Merging unverified changes carries too much risk, so please describe the problem and your approach and the maintainer will implement and verify it.
+
+If a Harness update breaks loading, please also attach the newest `crash-*-web-boot.log` from `%APPDATA%\@deepseek-ai\dsh-desktop\logs\`; it holds the full load error and stack.
+

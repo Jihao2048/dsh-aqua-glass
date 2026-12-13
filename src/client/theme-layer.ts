@@ -120,6 +120,15 @@ export const AQUA_TOKEN_OVERRIDES: ThemeTokenOverrides = {
     light: 'rgba(234, 241, 249, 0.82)',
     dark: 'rgba(38, 51, 70, 0.86)',
   },
+  // The approval card (the danger-command confirmation) and other major input
+  // surfaces paint with this token. It was left at the stock opaque value, so
+  // that card stayed a white slab sitting over the glass composer — the one
+  // opaque panel left on the surface. Slightly more body than the in-flow
+  // cards: it carries a decision the user must read.
+  '--dsw-specific-input-major': {
+    light: 'rgba(255, 255, 255, 0.72)',
+    dark: 'rgba(26, 33, 45, 0.78)',
+  },
 
   // Code surfaces: glass, not the stock opaque slabs.
   //

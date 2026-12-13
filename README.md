@@ -6,7 +6,7 @@ Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web U
 
 > **About this repository (maintained successor)**
 >
-> This repository is the **maintained successor** to [WYH66666666/DSH-Transparent-UI-Plugin](https://github.com/WYH66666666/DSH-Transparent-UI-Plugin), and continues its development.
+> This repository (previously `Jihao2048/DSH-Transparent-UI-Plugin`) is the **maintained successor** to [WYH66666666/DSH-Transparent-UI-Plugin](https://github.com/WYH66666666/DSH-Transparent-UI-Plugin), and continues its development.
 >
 > The original project was written against an older DeepSeek Harness API. Once Harness moved to `0.2.2`, the `@deepseek-ai/dsh-client-runtime` package it imported no longer existed and several icons had been renamed, so the plugin **failed to load entirely** (the web boot aborted with `import failed`). Its layout rewrite also collided with the new window-chrome and sidebar geometry: even with loading fixed, the collapse toggle and the chat column landed in the wrong place.
 >
@@ -45,7 +45,7 @@ No npm account and no git needed (falls back to a plain zip download).
 **Windows (one command):**
 
 ```powershell
-powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest 'https://github.com/Jihao2048/DSH-Transparent-UI-Plugin/raw/main/install.ps1' -OutFile install.ps1; .\install.ps1"
+powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest 'https://github.com/Jihao2048/DSH-Aqua-Glass/raw/main/install.ps1' -OutFile install.ps1; .\install.ps1"
 ```
 
 Installs the **latest release** by default. The script links the plugin into the profile's `node_modules` and registers `ui-aqua` in `cordis.patch.yml` (idempotent — safe to run again).
@@ -60,7 +60,7 @@ Pin a version or track the dev branch:
 **macOS / Linux (manual, three steps):**
 
 ```sh
-git clone --depth 1 --branch v1.1.0 https://github.com/Jihao2048/DSH-Transparent-UI-Plugin.git
+git clone --depth 1 --branch v1.1.0 https://github.com/Jihao2048/DSH-Aqua-Glass.git
 ln -s "$PWD/DSH" "$DSH_HOME/profiles/node_modules/@deepseek-ai/dsh-client-ui-aqua"
 ```
 

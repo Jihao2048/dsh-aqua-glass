@@ -6,7 +6,7 @@ Aqua 是一层高自由度的玻璃质感主题，套在 DeepSeek Harness 网页
 
 > **关于本仓库（继任维护）**
 >
-> 本仓库是 [WYH66666666/DSH-Transparent-UI-Plugin](https://github.com/WYH66666666/DSH-Transparent-UI-Plugin) 项目的**继任版本**，接手持续维护。
+> 本仓库（原名 `Jihao2048/DSH-Transparent-UI-Plugin`）是 [WYH66666666/DSH-Transparent-UI-Plugin](https://github.com/WYH66666666/DSH-Transparent-UI-Plugin) 项目的**继任版本**，接手持续维护。
 >
 > 原项目按旧版 DeepSeek Harness 的 API 编写。Harness 升级到 `0.2.2` 后，插件依赖的 `@deepseek-ai/dsh-client-runtime` 包已不存在、若干图标改名，导致插件**完全无法加载**（web 启动直接报 `import failed`）。原有布局改写也与新版的窗口标题栏、侧边栏几何冲突，即使修好加载，收起按钮与聊天区仍会错位。
 >
@@ -45,7 +45,7 @@ dsh plugin --profile web add dsh-client-ui-aqua
 **Windows（一条命令）：**
 
 ```powershell
-powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest 'https://github.com/Jihao2048/DSH-Transparent-UI-Plugin/raw/main/install.ps1' -OutFile install.ps1; .\install.ps1"
+powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest 'https://github.com/Jihao2048/DSH-Aqua-Glass/raw/main/install.ps1' -OutFile install.ps1; .\install.ps1"
 ```
 
 默认安装**最新发布版**。脚本会把插件链接进 profile 的 `node_modules`，并在 `cordis.patch.yml` 里登记 `ui-aqua`（幂等，重复跑不会重复登记）。
@@ -60,7 +60,7 @@ powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest 'https://github.c
 **macOS / Linux（手动，三步）：**
 
 ```sh
-git clone --depth 1 --branch v1.1.0 https://github.com/Jihao2048/DSH-Transparent-UI-Plugin.git
+git clone --depth 1 --branch v1.1.0 https://github.com/Jihao2048/DSH-Aqua-Glass.git
 ln -s "$PWD/DSH" "$DSH_HOME/profiles/node_modules/@deepseek-ai/dsh-client-ui-aqua"
 ```
 

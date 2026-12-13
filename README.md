@@ -45,7 +45,7 @@ No npm account and no git needed (falls back to a plain zip download).
 **Windows (one command):**
 
 ```powershell
-powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest 'https://github.com/Jihao2048/DSH-Aqua-Glass/raw/main/install.ps1' -OutFile install.ps1; .\install.ps1"
+powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest 'https://github.com/Jihao2048/dsh-aqua-glass/raw/main/install.ps1' -OutFile install.ps1; .\install.ps1"
 ```
 
 Installs the **latest release** by default. The script links the plugin into the profile's `node_modules` and registers `ui-aqua` in `cordis.patch.yml` (idempotent — safe to run again).
@@ -60,7 +60,7 @@ Pin a version or track the dev branch:
 **macOS / Linux (manual, three steps):**
 
 ```sh
-git clone --depth 1 --branch v1.1.0 https://github.com/Jihao2048/DSH-Aqua-Glass.git
+git clone --depth 1 --branch v1.4.0 https://github.com/Jihao2048/dsh-aqua-glass.git
 ln -s "$PWD/DSH" "$DSH_HOME/profiles/node_modules/@deepseek-ai/dsh-client-ui-aqua"
 ```
 

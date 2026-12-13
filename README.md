@@ -4,13 +4,19 @@ English | [中文](README.zh.md)
 
 Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web UI. The header, sidebar, composer, stats line, and trajectory view all become panes of frosted glass. you can put video for wallpaper and Switch it off and the stock UI comes back exactly, with no source changes to DSH itself.
 
+> **About this repository (maintained successor)**
+>
+> This repository is the **maintained successor** to [WYH66666666/DSH-Transparent-UI-Plugin](https://github.com/WYH66666666/DSH-Transparent-UI-Plugin), and continues its development.
+>
+> The original project was written against an older DeepSeek Harness API. Once Harness moved to `0.2.2`, the `@deepseek-ai/dsh-client-runtime` package it imported no longer existed and several icons had been renamed, so the plugin **failed to load entirely** (the web boot aborted with `import failed`). Its layout rewrite also collided with the new window-chrome and sidebar geometry: even with loading fixed, the collapse toggle and the chat column landed in the wrong place.
+>
+> This repository therefore does not patch the old code — the theme and style layers are **rewritten against the current API**, and development continues from here. See the v1.4.0 entry in [CHANGELOG](CHANGELOG.md) for the details.
+>
+> Future Harness compatibility work, bug fixes and features happen in this repository.
+
 ![](assets/1.png)
 
 ![](assets/2.png)
-
-![](assets/3.png)
-
-![](assets/4.png)
 
 ## Features
 
@@ -69,3 +75,17 @@ then append to `$DSH_HOME/profiles/web/cordis.patch.yml`:
 ## Usage
 
 Reload the web UI. Aqua is **on by default**; the master switch lives in **Settings → Plugins → Glass theme** (same shape as the other plugin cards), and every other control sits directly under **Settings → General → Appearance** (no title of its own): mode, blur/frost (Mica mode), fluid color, background brightness, backdrop (fluid/wallpaper) with its wallpaper controls, and the particle-whale toggle. With the master switch off, the whole control block under Appearance is hidden.
+
+## Project status
+
+Actively maintained. Currently targets **DeepSeek Harness 0.2.2**.
+
+If a Harness update breaks loading or shifts the layout, please open an issue and attach the newest `crash-*-web-boot.log` from `%APPDATA%\@deepseek-ai\dsh-desktop\logs\`; it contains the full load error.
+
+Known trade-offs:
+
+- **Cursor glow and hover tilt are removed.** Both needed to rewrite interaction and transforms, which conflict with the new shell's fixed-position chrome (the sidebar toggle and the window titlebar).
+- **The sidebar uses a solid-ish translucent fill instead of a backdrop blur.** `backdrop-filter` makes the column the containing block for the fixed-position toggle, which detaches it from the window chrome strip.
+- **Bubbles and inline code use translucent fills instead of backdrop blur.** In a long conversation every bubble and every inline-code run would become its own compositing layer, and the blur measurably slows rendering.
+- **Code keeps the stock monospace typeface** rather than following the interface font; coupling CJK interface faces into code reads poorly.
+
